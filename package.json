@@ -1,0 +1,14 @@
+{
+  "name": "media-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser-based media player with a screen-fit (shrink/pan) control for projectors that lack digital zoom.",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

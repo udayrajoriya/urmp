@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(npm install *)",
+      "Bash(node -e \"require\\('./server.js'\\)\")",
+      "Bash(curl -s http://localhost:8080/api/browse)",
+      "Bash(kill %1)",
+      "Bash(where ffmpeg *)",
+      "Bash(where ffprobe *)",
+      "Bash(taskkill //PID 17652 //F)",
+      "Bash(rm -rf media/Movies)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //PID 14376 //F)",
+      "Bash(npm ls *)",
+      "Bash(node -e \"try{require.resolve\\('playwright'\\)}catch\\(e\\){console.log\\('not installed'\\)}\")",
+      "Bash(npx playwright *)",
+      "Bash(node scratch_debug.js)",
+      "Bash(node -e ' *)",
+      "Bash(rm -f scratch_debug.js scratch_debug.png)",
+      "Bash(npm uninstall *)",
+      "Bash(ipconfig)",
+      "Bash(node server.js)",
+      "Bash(node scratch_debug2.js)",
+      "Bash(rm -f scratch_debug2.js)",
+      "Bash(node scratch_debug3.js)",
+      "Bash(rm -f scratch_debug3.js)"
+    ]
+  }
+}

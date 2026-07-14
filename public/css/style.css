@@ -1,0 +1,394 @@
+:root {
+  --bg: #0b0b0d;
+  --panel: #17171b;
+  --panel-2: #202026;
+  --accent: #4da3ff;
+  --text: #f2f2f2;
+  --text-dim: #a3a3ad;
+  --focus: #ffd54a;
+}
+
+* { box-sizing: border-box; }
+
+/* Any element using the [hidden] attribute must actually hide, even if its own class
+   also sets `display` (e.g. `.fit-panel { display: flex }`) — a same-specificity author
+   rule normally wins over the UA default [hidden]{display:none}, which silently breaks
+   "hidden" toggles anywhere a class sets display. Force it globally instead of chasing
+   this one component at a time. */
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* Strong, visible focus ring everywhere -- essential for TV remote navigation */
+:focus {
+  outline: none;
+}
+:focus-visible,
+.lib-item:focus,
+.ctrl-btn:focus,
+.fit-btn:focus,
+input:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.view {
+  width: 100%;
+  height: 100%;
+}
+
+/* ===================== Library view ===================== */
+#library-view {
+  display: flex;
+  flex-direction: column;
+  padding: 2.5vh 3vw;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.lib-header h1 {
+  margin: 0 0 0.4em 0;
+  font-size: 2rem;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-bottom: 1.2em;
+  font-size: 1.05rem;
+  color: var(--text-dim);
+}
+
+.breadcrumbs button {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0.15em 0.3em;
+  border-radius: 4px;
+  font-size: inherit;
+}
+
+.breadcrumbs span.sep {
+  color: var(--text-dim);
+}
+
+.lib-status {
+  padding: 1em;
+  color: var(--text-dim);
+  font-size: 1.1rem;
+}
+
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1em;
+}
+
+.lib-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  background: var(--panel);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  padding: 1em;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.lib-item:hover,
+.lib-item:focus {
+  background: var(--panel-2);
+}
+
+.lib-item .icon {
+  font-size: 1.8rem;
+  flex-shrink: 0;
+  width: 1.4em;
+  text-align: center;
+}
+
+.lib-item .meta {
+  min-width: 0;
+}
+
+.lib-item .name {
+  font-size: 1.05rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lib-item .sub {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* ===================== Player view ===================== */
+#player-view {
+  background: #000;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+/* CSS-only "fullscreen" (see player.js for why we avoid the real Fullscreen API). */
+.stage.stage-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1000;
+}
+
+#video {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.audio-badge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  pointer-events: none;
+}
+.audio-badge-icon {
+  font-size: 6rem;
+  color: var(--text-dim);
+}
+.audio-title {
+  font-size: 1.4rem;
+  color: var(--text);
+  max-width: 80vw;
+  text-align: center;
+}
+
+.playback-error {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  max-width: 70vw;
+  text-align: center;
+  background: rgba(20,20,24,0.92);
+  border: 2px solid #e05a4e;
+  border-radius: 10px;
+  padding: 1em 1.4em;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+
+.tap-catcher {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* ---- Control bar ---- */
+.control-bar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 3;
+  padding: 0.6em 1.2em 1em;
+  background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0));
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.control-bar.hidden {
+  opacity: 0;
+  transform: translateY(12px);
+  pointer-events: none;
+}
+
+.seek {
+  width: 100%;
+  accent-color: var(--accent);
+  margin-bottom: 0.5em;
+  cursor: pointer;
+}
+
+.control-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  flex-wrap: wrap;
+}
+
+.ctrl-btn {
+  background: rgba(255,255,255,0.08);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  min-width: 2.6em;
+  height: 2.6em;
+  font-size: 1.15rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.5em;
+}
+
+.ctrl-btn:hover {
+  background: rgba(255,255,255,0.18);
+}
+
+.ctrl-btn-main {
+  min-width: 3.2em;
+  font-size: 1.4rem;
+}
+
+.ctrl-btn-text {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  color: var(--text-dim);
+}
+.time-sep { color: var(--text-dim); }
+
+.spacer { flex: 1 1 auto; }
+
+.volume {
+  width: 90px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.now-playing {
+  margin-top: 0.4em;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===================== Screen-fit panel ===================== */
+.fit-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fit-frame {
+  position: absolute;
+  inset: 3vh 3vw;
+  border: 2px dashed rgba(255,255,255,0.35);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.fit-controls {
+  position: relative;
+  z-index: 1;
+  background: rgba(20,20,24,0.92);
+  border-radius: 16px;
+  padding: 1.4em 1.6em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1em;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+}
+
+.fit-row-zoom {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+
+.fit-readout {
+  min-width: 4.5em;
+  text-align: center;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-btn {
+  background: var(--panel-2);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  min-width: 3em;
+  height: 3em;
+  font-size: 1.3rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fit-btn:hover { background: #2b2b33; }
+
+.fit-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 3em);
+  grid-template-rows: repeat(3, 3em);
+  gap: 0.4em;
+  justify-content: center;
+}
+
+.fit-dpad-up { grid-column: 2; grid-row: 1; }
+.fit-dpad-mid {
+  grid-column: 1 / span 3;
+  grid-row: 2;
+  display: contents;
+}
+.fit-dpad-left { grid-column: 1; grid-row: 2; }
+.fit-dpad-reset { grid-column: 2; grid-row: 2; font-size: 0.75rem; }
+.fit-dpad-right { grid-column: 3; grid-row: 2; }
+.fit-dpad-down { grid-column: 2; grid-row: 3; }
+
+.fit-done {
+  margin-top: 0.2em;
+  padding: 0 1.4em;
+  font-weight: 600;
+  color: var(--bg);
+  background: var(--focus);
+}
+.fit-done:hover { background: #ffe07a; }
+
+@media (max-width: 700px) {
+  .now-playing { display: none; }
+  .volume { width: 60px; }
+}
