@@ -48,25 +48,33 @@ same network, find this machine's LAN IP (`ipconfig`) and open
   spatial navigation and native range-input arrow-key handling. Back/Escape exits the
   Screen Fit panel first, then exits the player.
 
-## Supported formats
+## Format support (automatic transcoding)
 
-Playback support depends on what the browser's `<video>`/`<audio>` element can decode
-natively — there's no server-side transcoding. In practice:
+Whatever the browser can decode natively — H.264/VP8/VP9/AV1 video, AAC/MP3/Opus/Vorbis/
+FLAC audio — plays directly from disk with full range-request seeking (fast, no CPU cost).
 
-- Reliable: `.mp4`/`.m4v` (H.264/AAC), `.webm` (VP8/VP9/AV1 + Opus/Vorbis), `.ogg`/`.ogv`,
-  `.mp3`, `.wav`, `.flac`, `.m4a`, `.aac`.
-- `.mkv` often plays if the streams inside are H.264/VP9 + AAC/Opus (Chrome supports the
-  Matroska container), but not with codecs like DTS or older DivX/Xvid.
-- `.avi`/`.wmv` are rarely playable directly in-browser.
+Anything else (HEVC/H.265, WMA, DTS, old DivX/Xvid, etc.) is detected automatically:
+when you open a file, the server runs `ffprobe` on it, and if its video or audio codec
+isn't browser-safe, playback transparently switches to `/api/transcode`, which pipes the
+file through `ffmpeg` live — re-encoding only the track that actually needs it (e.g. HEVC
+video is converted to H.264 while already-compatible audio is passed through untouched).
 
-If you regularly hit unplayable files, the next step would be adding an optional
-ffmpeg-based remux/transcode endpoint on the server — ask if you want that added.
+This needs an `ffmpeg`/`ffprobe` build available. The server looks for a folder named
+`ffmpeg-*/bin/ffmpeg(.exe)` next to `server.js` first (that's how it's currently set up —
+see the `ffmpeg-7.0.1-essentials_build` folder), then `FFMPEG_PATH`/`FFPROBE_PATH` env
+vars, then falls back to `ffmpeg`/`ffprobe` on your system `PATH`.
+
+**Trade-off**: transcoded files don't have real byte-range seeking, since the piped ffmpeg
+output isn't a static file. Skipping/scrubbing instead restarts the ffmpeg stream at the
+new position — this takes a moment longer than the instant seek you get on natively
+playable files, but works correctly, including repeated seeks.
 
 ## Project layout
 
 ```
 server.js            Express server: folder browse API, range-enabled media streaming,
                       SRT->VTT subtitle conversion, path-traversal guarded.
+transcode.js          ffmpeg/ffprobe wrapper: codec probing + on-the-fly transcode streaming.
 public/
   index.html
   css/style.css

@@ -37,6 +37,13 @@ const Player = (() => {
   let hideTimer = null;
   let onClose = null;
 
+  // Playback source: 'direct' streams /media/<path> with native range-request seeking.
+  // 'transcode' streams /api/transcode, used when the file's codecs aren't browser-safe
+  // (e.g. HEVC video). Transcoded seeking restarts the ffmpeg stream at a new offset
+  // rather than seeking within the buffered range, since the piped output isn't
+  // byte-range addressable.
+  let source = { mode: 'direct', offset: 0, duration: 0 };
+
   function fmtTime(sec) {
     if (!isFinite(sec) || sec < 0) sec = 0;
     sec = Math.floor(sec);
@@ -50,6 +57,19 @@ const Player = (() => {
 
   function mediaUrl(relPath) {
     return `/media/${relPath.split('/').map(encodeURIComponent).join('/')}`;
+  }
+
+  function transcodeUrl(relPath, startSeconds) {
+    const q = `path=${encodeURIComponent(relPath)}&t=${startSeconds || 0}`;
+    return `/api/transcode?${q}`;
+  }
+
+  function absoluteTime() {
+    return source.mode === 'transcode' ? source.offset + videoEl.currentTime : videoEl.currentTime;
+  }
+
+  function effectiveDuration() {
+    return source.duration || videoEl.duration || 0;
   }
 
   function load(file, siblings, index) {
@@ -70,18 +90,15 @@ const Player = (() => {
     errorEl.textContent = '';
   }
 
-  function playCurrent() {
-    const file = playlist[currentIndex];
-    if (!file) return;
-
-    clearError();
-    console.log('[player] loading', file.path, mediaUrl(file.path));
-
-    // Drop any previous <track>.
-    videoEl.querySelectorAll('track').forEach((t) => t.remove());
-    subtitleTrack = null;
-
-    videoEl.src = mediaUrl(file.path);
+  // Direct-mode seeking never goes through here (it just sets videoEl.currentTime),
+  // so startSeconds is only ever nonzero when (re)starting a transcode stream.
+  function startSource(file, startSeconds) {
+    if (source.mode === 'transcode') {
+      videoEl.src = transcodeUrl(file.path, startSeconds);
+      source.offset = startSeconds;
+    } else {
+      videoEl.src = mediaUrl(file.path);
+    }
     videoEl.playbackRate = SPEEDS[speedIndex];
     videoEl.load();
     videoEl.play().catch((err) => {
@@ -90,6 +107,41 @@ const Player = (() => {
         showError('Playback was blocked by the browser. Press the play button to start.');
       }
     });
+  }
+
+  async function playCurrent() {
+    const file = playlist[currentIndex];
+    if (!file) return;
+
+    clearError();
+
+    // Drop any previous <track>.
+    videoEl.querySelectorAll('track').forEach((t) => t.remove());
+    subtitleTrack = null;
+
+    source = { mode: 'direct', offset: 0, duration: 0 };
+
+    try {
+      const res = await fetch(`/api/probe?path=${encodeURIComponent(file.path)}`);
+      if (res.ok) {
+        const info = await res.json();
+        source.duration = info.duration || 0;
+        source.mode = info.playableDirectly ? 'direct' : 'transcode';
+        console.log('[player] probe', file.name, info);
+      }
+    } catch (err) {
+      console.warn('[player] probe failed, falling back to direct playback:', err.message);
+    }
+
+    // playCurrent may be superseded by a newer call (rapid next/prev clicks) while the
+    // probe fetch above was in flight; bail out if so.
+    if (playlist[currentIndex] !== file) return;
+
+    console.log('[player] loading', file.path, 'mode=', source.mode);
+    startSource(file, 0);
+
+    seekEl.max = String(Math.floor(source.duration || 0));
+    timeDurationEl.textContent = fmtTime(source.duration);
 
     const isAudio = file.kind === 'audio';
     audioBadge.hidden = !isAudio;
@@ -116,6 +168,16 @@ const Player = (() => {
     showControls();
   }
 
+  function seekTo(t) {
+    t = Math.min(Math.max(0, t), effectiveDuration() || Infinity);
+    const file = playlist[currentIndex];
+    if (source.mode === 'transcode' && file) {
+      startSource(file, t);
+    } else {
+      videoEl.currentTime = t;
+    }
+  }
+
   function playAt(index) {
     if (index < 0 || index >= playlist.length) return;
     currentIndex = index;
@@ -128,7 +190,7 @@ const Player = (() => {
   }
 
   function skip(seconds) {
-    videoEl.currentTime = Math.min(Math.max(0, videoEl.currentTime + seconds), videoEl.duration || Infinity);
+    seekTo(absoluteTime() + seconds);
   }
 
   function cycleSpeed() {
@@ -216,8 +278,12 @@ const Player = (() => {
     });
 
     videoEl.addEventListener('loadedmetadata', () => {
-      timeDurationEl.textContent = fmtTime(videoEl.duration);
-      seekEl.max = String(Math.floor(videoEl.duration || 0));
+      // Probe duration is authoritative (fragmented transcode streams often report
+      // Infinity/NaN here); only fall back to this if the probe didn't give us one.
+      if (!source.duration && isFinite(videoEl.duration)) {
+        timeDurationEl.textContent = fmtTime(videoEl.duration);
+        seekEl.max = String(Math.floor(videoEl.duration || 0));
+      }
     });
 
     videoEl.addEventListener('error', () => {
@@ -226,7 +292,9 @@ const Player = (() => {
       const MESSAGES = {
         1: 'Playback was aborted.',
         2: 'Network error while loading this file.',
-        3: 'This file could not be decoded (unsupported codec or corrupt file).',
+        3: source.mode === 'transcode'
+          ? 'Transcoding this file failed (the ffmpeg stream could not be decoded).'
+          : 'This file could not be decoded (unsupported codec or corrupt file).',
         4: 'This format is not supported by this browser.',
       };
       showError(MESSAGES[err.code] || `Playback error (code ${err.code}).`);
@@ -234,8 +302,9 @@ const Player = (() => {
 
     videoEl.addEventListener('timeupdate', () => {
       if (seeking) return;
-      timeCurrentEl.textContent = fmtTime(videoEl.currentTime);
-      seekEl.value = String(Math.floor(videoEl.currentTime));
+      const t = absoluteTime();
+      timeCurrentEl.textContent = fmtTime(t);
+      seekEl.value = String(Math.floor(t));
     });
 
     seekEl.addEventListener('input', () => {
@@ -243,7 +312,7 @@ const Player = (() => {
       timeCurrentEl.textContent = fmtTime(Number(seekEl.value));
     });
     seekEl.addEventListener('change', () => {
-      videoEl.currentTime = Number(seekEl.value);
+      seekTo(Number(seekEl.value));
       seeking = false;
     });
 

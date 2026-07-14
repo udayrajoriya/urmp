@@ -24,7 +24,22 @@
       "Bash(node scratch_debug2.js)",
       "Bash(rm -f scratch_debug2.js)",
       "Bash(node scratch_debug3.js)",
-      "Bash(rm -f scratch_debug3.js)"
+      "Bash(rm -f scratch_debug3.js)",
+      "Bash(where winget *)",
+      "Bash(where choco *)",
+      "Bash(\"./ffmpeg-7.0.1-essentials_build/bin/ffmpeg.exe\" -version)",
+      "Bash(\"./ffmpeg-7.0.1-essentials_build/bin/ffprobe.exe\" -version)",
+      "Bash(taskkill //PID 9536 //F)",
+      "Bash(curl -s \"http://localhost:8080/api/probe?path=The%20Odyssey%20Trailer.mkv\")",
+      "Bash(curl -s \"http://localhost:8080/api/transcode?path=The%20Odyssey%20Trailer.mkv\" --max-time 8 -o scratch_transcode_test.mp4)",
+      "Bash(\"./ffmpeg-7.0.1-essentials_build/bin/ffprobe.exe\" -v error -show_entries stream=codec_name,codec_type,width,height -of default=noprint_wrappers=1 scratch_transcode_test.mp4)",
+      "Bash(rm -f scratch_transcode_test.mp4)",
+      "Bash(curl -s \"http://localhost:8080/api/transcode?path=The%20Odyssey%20Trailer.mkv&t=20\" --max-time 6 -o scratch_seek_test.mp4)",
+      "Bash(\"./ffmpeg-7.0.1-essentials_build/bin/ffprobe.exe\" -v error -show_entries format=duration -of default=noprint_wrappers=1 scratch_seek_test.mp4)",
+      "Bash(rm -f scratch_seek_test.mp4)",
+      "Bash(node scratch_debug4.js)",
+      "Bash(\"./ffmpeg-7.0.1-essentials_build/bin/ffmpeg.exe\" -f lavfi -i testsrc=duration=5:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=5 -c:v libx264 -pix_fmt yuv420p -c:a aac -y \"media/sample-h264.mp4\")",
+      "Bash(node scratch_debug5.js)"
     ]
   }
 }

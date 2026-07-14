@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const { probe, spawnTranscode } = require('./transcode');
 
 const PORT = process.env.PORT || 8080;
 const MEDIA_ROOT = path.resolve(process.env.MEDIA_DIR || path.join(__dirname, 'media'));
@@ -116,6 +117,62 @@ app.get('/api/subtitle', async (req, res) => {
     .replace(/\r+\n/g, '\n')
     .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
   res.send('WEBVTT\n\n' + body);
+});
+
+// Report whether a file's codecs are natively playable, so the client knows whether
+// to stream it directly or fall back to /api/transcode.
+app.get('/api/probe', async (req, res) => {
+  const rel = typeof req.query.path === 'string' ? req.query.path : '';
+  const filePath = resolveSafe(rel);
+  if (!filePath) return res.status(400).json({ error: 'Invalid path' });
+
+  try {
+    const result = await probe(filePath);
+    res.json(result);
+  } catch (err) {
+    console.error('[probe] failed for', rel, err.message);
+    res.status(500).json({ error: 'Probe failed' });
+  }
+});
+
+// Transcode/remux a file on the fly for browsers that can't decode its native codecs,
+// starting at `t` seconds. Only the streams that actually need conversion are re-encoded.
+app.get('/api/transcode', async (req, res) => {
+  const rel = typeof req.query.path === 'string' ? req.query.path : '';
+  const filePath = resolveSafe(rel);
+  if (!filePath) return res.status(400).end('Invalid path');
+
+  const startSeconds = Math.max(0, parseFloat(req.query.t) || 0);
+
+  let probeResult;
+  try {
+    probeResult = await probe(filePath);
+  } catch (err) {
+    console.error('[transcode] probe failed for', rel, err.message);
+    return res.status(500).end('Probe failed');
+  }
+
+  const proc = spawnTranscode(filePath, startSeconds, probeResult);
+
+  res.writeHead(200, {
+    'Content-Type': 'video/mp4',
+    'Cache-Control': 'no-store',
+  });
+
+  proc.stdout.pipe(res);
+
+  proc.on('error', () => {
+    if (!res.headersSent) res.status(500).end('Transcode failed');
+  });
+  proc.on('exit', (code) => {
+    if (code && code !== 255) console.error(`[transcode] ffmpeg exited with code ${code} for ${rel}`);
+  });
+
+  const cleanup = () => {
+    if (!proc.killed) proc.kill('SIGKILL');
+  };
+  req.on('close', cleanup);
+  res.on('close', cleanup);
 });
 
 // Stream media with Range support (needed for seeking) directly from MEDIA_ROOT.
